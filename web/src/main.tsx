@@ -1,0 +1,139 @@
+import { StrictMode, useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { AppProvider, short, useApp, useRoute } from "./app";
+import { NETWORKS, gnot } from "./config";
+import { realmDeployed } from "./gno";
+import { How } from "./ui/How";
+import { Lobby } from "./ui/Lobby";
+import { TableView } from "./ui/TableView";
+import { WalletPanel } from "./ui/Wallet";
+import "./styles.css";
+
+function Header() {
+  const { net, setNet, signer, mode, balance, busy } = useApp();
+  const [open, setOpen] = useState(false);
+  const route = useRoute();
+  return (
+    <>
+      <header className="top">
+        <a className="brand" href="#/">
+          <img src="./cup.svg" alt="" width={30} height={30} />
+          <span>Undercup</span>
+        </a>
+        <nav>
+          <a href="#/" className={route[0] !== "how" ? "on" : ""}>
+            Tables
+          </a>
+          <a href="#/how" className={route[0] === "how" ? "on" : ""}>
+            How it works
+          </a>
+        </nav>
+        <div className="spacer" />
+        <select aria-label="Network" value={net.id} onChange={(e) => setNet(e.target.value as "local" | "onyx")}>
+          {Object.values(NETWORKS).map((n) => (
+            <option key={n.id} value={n.id}>
+              {n.name}
+            </option>
+          ))}
+        </select>
+        <button className={"account" + (open ? " on" : "")} onClick={() => setOpen(!open)} aria-expanded={open}>
+          {signer ? (
+            <>
+              <span className="mode">{mode === "key" ? "Table key" : "Adena"}</span>
+              <span>{short(signer.address)}</span>
+              <b>{balance === null ? "…" : gnot(balance)}</b>
+            </>
+          ) : mode === "adena" ? (
+            "Connect Adena"
+          ) : (
+            "…"
+          )}
+        </button>
+      </header>
+      {busy && (
+        <div className="busy" role="status">
+          <span className="spinner" /> {busy}
+        </div>
+      )}
+      {open && <WalletPanel onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function Toasts() {
+  const { toasts } = useApp();
+  return (
+    <div className="toasts" aria-live="polite">
+      {toasts.map((t) => (
+        <div key={t.id} className={"toast " + t.kind}>
+          {t.text}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function NotHere() {
+  const { net } = useApp();
+  const [missing, setMissing] = useState(false);
+  useEffect(() => {
+    let live = true;
+    realmDeployed(net).then((ok) => live && setMissing(!ok));
+    return () => {
+      live = false;
+    };
+  }, [net]);
+  if (!missing) return null;
+  return (
+    <div className="card warn">
+      Undercup can't be read on {net.name} right now.{" "}
+      {net.id === "local" ? "Start gnodev with the undercup packages loaded." : "Try again in a moment, or switch networks above."}
+    </div>
+  );
+}
+
+function Shell() {
+  const route = useRoute();
+  const { net, signer, balance, mode } = useApp();
+  const page =
+    route[0] === "table" && route[1] ? <TableView key={route[1]} id={Number(route[1])} /> : route[0] === "how" ? <How /> : <Lobby />;
+  const broke = signer && balance === 0 && mode === "key";
+  return (
+    <>
+      <Header />
+      <main>
+        <NotHere />
+        {broke && route[0] !== "how" && (
+          <div className="card hint">
+            Your table key on {net.name} has no GNOT yet. Open the account menu at the top right to fund it
+            {net.devFaucet ? " (there's a dev top-up on this local chain)" : " from Adena or the faucet"}.
+          </div>
+        )}
+        {page}
+      </main>
+      <footer>
+        <span>
+          Undercup runs on{" "}
+          <a href="https://gno.land" target="_blank" rel="noreferrer">
+            gno.land
+          </a>
+          . Realm:{" "}
+          <a href={`${net.gnoweb}/r/nym-undercup001/undercup`} target="_blank" rel="noreferrer">
+            r/nym-undercup001/undercup
+          </a>
+          .
+        </span>
+        <span className="muted">Testnet GNOT only; it has no value.</span>
+      </footer>
+      <Toasts />
+    </>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <AppProvider>
+      <Shell />
+    </AppProvider>
+  </StrictMode>,
+);

@@ -1,0 +1,7 @@
+# Static hosting for the web client on Cloudflare Workers: npm run build, then
+# npx wrangler deploy. The app uses hash routes, so no fallback is needed.
+name = "undercup"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./dist"

@@ -1,0 +1,28 @@
+{
+  "name": "undercup-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --test test/*.test.ts",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@cosmjs/crypto": "^0.39.0",
+    "@gnolang/gno-js-client": "^4.0.0",
+    "@gnolang/tm2-js-client": "^4.0.0",
+    "@noble/hashes": "^2.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-node-polyfills": "^0.28.0"
+  }
+}
