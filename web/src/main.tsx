@@ -3,10 +3,15 @@ import { createRoot } from "react-dom/client";
 import { AppProvider, short, useApp, useRoute } from "./app";
 import { NETWORKS, gnot } from "./config";
 import { realmDeployed } from "./gno";
+import { Backdrop } from "./ui/Backdrop";
 import { How } from "./ui/How";
 import { Lobby } from "./ui/Lobby";
 import { TableView } from "./ui/TableView";
 import { WalletPanel } from "./ui/Wallet";
+import "@fontsource/instrument-serif/latin-400.css";
+import "@fontsource/instrument-serif/latin-400-italic.css";
+import "@fontsource/ibm-plex-mono/latin-400.css";
+import "@fontsource/ibm-plex-mono/latin-500.css";
 import "./styles.css";
 
 function Header() {
@@ -98,8 +103,10 @@ function Shell() {
   const page =
     route[0] === "table" && route[1] ? <TableView key={route[1]} id={Number(route[1])} /> : route[0] === "how" ? <How /> : <Lobby />;
   const broke = signer && balance === 0 && mode === "key";
+  const scene = route[0] === "table" && route[1] ? "table" : route[0] === "how" ? "how" : "lobby";
   return (
     <>
+      <Backdrop scene={scene} />
       <Header />
       <main>
         <NotHere />

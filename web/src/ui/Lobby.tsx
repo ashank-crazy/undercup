@@ -4,7 +4,6 @@ import { bots as makeBots, seatBots, topUps } from "../bots";
 import { GAS_FEE, UGNOT, gnot } from "../config";
 import { getLobby, getPlayer, type Lobby as LobbyData, type Table } from "../gno";
 import { newTip } from "../seeds";
-import { Cup, Die } from "./Dice";
 
 const CLOCKS: [number, string][] = [
   [30, "30s"],
@@ -173,28 +172,17 @@ export function Lobby() {
   return (
     <>
       <section className="hero">
-        <div className="hero-copy">
-          <h1>
-            Liar's dice, <em>under the cup</em>.
-          </h1>
-          <p>
-            Bid on what's hiding under everyone's cups, or call the last bidder a liar. Your dice are rolled from a secret only your browser holds, so nobody
-            sees them: not the other players, not the validators, not this page's server. When someone calls, every cup comes up and the realm counts.
-          </p>
-          <p className="muted">
-            Ones are wild. Lose a die when you're wrong. Last cup standing takes the pot.{" "}
-            <a href="#/how">How the hidden dice work</a>
-          </p>
-        </div>
-        <div className="hero-art" aria-hidden="true">
-          <Cup n={5} size={96} bare />
-          <div className="hero-dice">
-            <Die face={1} size={42} />
-            <Die face={4} size={42} gold />
-            <Die face={4} size={42} gold />
-            <Die face={6} size={42} />
-          </div>
-        </div>
+        <span className="kicker">A tavern game on gno.land</span>
+        <h1>
+          Liar's dice, <em>under the cup.</em>
+        </h1>
+        <p>
+          Bid on what's hiding under everyone's cups, or call the last bidder a liar. Your dice are rolled from a secret only your browser holds, so nobody
+          sees them: not the other players, not the validators, not this page's server. When someone calls, every cup comes up and the realm counts.
+        </p>
+        <p className="muted">
+          Ones are wild. Lose a die when you're wrong. Last cup standing takes the pot. <a href="#/how">How the hidden dice work</a>
+        </p>
       </section>
 
       {err && (
