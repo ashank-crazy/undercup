@@ -38,7 +38,7 @@ who=$(query vm/qeval "gno.land/r/sys/users.ResolveName(\"$NAME\")")
 if grep -q "(nil \*" <<<"$who"; then
   echo "== registering $NAME"
   tx call -pkgpath gno.land/r/sys/namereg/v0 -func Register -args "$NAME" \
-    -gas-fee 20000ugnot -gas-wanted 20000000
+    -gas-fee 50000ugnot -gas-wanted 50000000
 elif grep -q "UserData" <<<"$who"; then
   echo "== $NAME is already registered"
 else
