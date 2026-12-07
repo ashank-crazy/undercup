@@ -529,7 +529,7 @@ function RoundCard({ t, r, check, name, open }: { t: Table; r: RoundLog; check: 
   const text = voidClock
     ? ""
     : r.caller >= 0
-      ? `${name(r.caller)} called ${name(r.bidder)}'s ${r.bid.qty} × ${faceName(r.bid.face, r.bid.qty)}. There ${r.count === 1 ? "was" : "were"} ${r.count}.`
+      ? `${name(r.caller)} called ${name(r.bidder) === "You" ? "your" : `${name(r.bidder)}'s`} ${r.bid.qty} × ${faceName(r.bid.face, r.bid.qty)}. There ${r.count === 1 ? "was" : "were"} ${r.count}.`
       : "";
   const verdict =
     r.loser >= 0

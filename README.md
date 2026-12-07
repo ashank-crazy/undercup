@@ -7,6 +7,8 @@ not the other players, not the validators, not a server.**
 - Realm: [`gno.land/r/nym-undercup001/undercup`](https://onyx.testnets.gno.land/r/nym-undercup001/undercup)
 - Packages: [`p/nym-undercup001/cup`](https://onyx.testnets.gno.land/p/nym-undercup001/cup) ·
   [`p/nym-undercup001/liarsdice`](https://onyx.testnets.gno.land/p/nym-undercup001/liarsdice)
+- A finished game on Onyx: [table 1](https://onyx.testnets.gno.land/r/nym-undercup001/undercup:table/1),
+  three players, 14 rounds, 3 GNOT paid to the winner, every hand checkable
 
 Everything a realm stores is public, so a card or dice game on a chain usually
 needs a trusted dealer, an oracle, or a server holding the hands. Undercup

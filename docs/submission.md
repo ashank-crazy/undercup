@@ -13,6 +13,7 @@ Liar's dice on gno.land where nobody sees your dice until the cups come up: hidd
 - Live app (Onyx testnet): https://undercup.tameimpala.workers.dev
 - Realm: https://onyx.testnets.gno.land/r/nym-undercup001/undercup
 - Packages: https://onyx.testnets.gno.land/p/nym-undercup001/cup and https://onyx.testnets.gno.land/p/nym-undercup001/liarsdice
+- A finished game: https://onyx.testnets.gno.land/r/nym-undercup001/undercup:table/1 (3 players, 14 rounds, 3 GNOT paid out)
 - Repo: https://github.com/ashank-crazy/undercup
 - Demo video: (link)
 
