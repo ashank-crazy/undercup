@@ -10,6 +10,7 @@ import { GnoJSONRPCProvider, GnoWallet } from "@gnolang/gno-js-client";
 import { TransactionEndpoint, generateEntropy } from "@gnolang/tm2-js-client";
 import { Bip39, EnglishMnemonic } from "@cosmjs/crypto";
 import { feeFor, gasFor, PKG, type Network } from "./config";
+import { getSequence } from "./gno";
 
 export interface Signer {
   kind: "key" | "adena";
@@ -20,12 +21,23 @@ export interface Signer {
   pay(outs: { to: string; ugnot: number }[]): Promise<void>;
 }
 
+/** Gives up on a request the chain never answers, so one stalled request can't hang the page. */
+export function within<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`${what}: the chain did not answer in ${Math.round(ms / 1000)}s`)), ms);
+    p.then(
+      (v) => (clearTimeout(t), resolve(v)),
+      (e) => (clearTimeout(t), reject(e)),
+    );
+  });
+}
+
 const providers = new Map<string, Promise<GnoJSONRPCProvider>>();
 
 function provider(net: Network): Promise<GnoJSONRPCProvider> {
   let p = providers.get(net.rpc);
   if (!p) {
-    p = GnoJSONRPCProvider.create(net.rpc);
+    p = within(GnoJSONRPCProvider.create(net.rpc), 15_000, "connecting");
     p.catch(() => providers.delete(net.rpc));
     providers.set(net.rpc, p);
   }
@@ -43,7 +55,7 @@ export function errText(e: unknown): string {
   if (/insufficient funds|InsufficientFunds|insufficient coins|storage deposit|not enough deposit/i.test(text)) return "not enough GNOT in this account";
   if (/unknown address|UnknownAddress|account not found/i.test(text)) return "this account has no GNOT yet";
   if (/out of gas|OutOfGas/i.test(text)) return "the move ran out of gas";
-  if (/Failed to fetch|NetworkError/i.test(text)) return "could not reach the chain";
+  if (/Failed to fetch|NetworkError|TimeoutError|signal timed out/i.test(text)) return "could not reach the chain";
   const first = (any?.log || any?.message || String(e)).split("\n")[0];
   return first.length > 160 ? first.slice(0, 160) + "…" : first;
 }
@@ -63,13 +75,13 @@ export class KeySigner implements Signer {
 
   async call(func: string, args: string[], send = 0) {
     const funds = send > 0 ? new Map([["ugnot", send]]) : undefined;
-    await this.wallet.callMethod(PKG, func, args, TransactionEndpoint.BROADCAST_TX_COMMIT, funds, undefined, fee(func));
+    await within(this.wallet.callMethod(PKG, func, args, TransactionEndpoint.BROADCAST_TX_COMMIT, funds, undefined, fee(func)), 60_000, func);
   }
 
   async pay(outs: { to: string; ugnot: number }[]) {
     for (const o of outs) {
       if (o.ugnot <= 0) continue;
-      await this.wallet.transferFunds(o.to, new Map([["ugnot", o.ugnot]]), TransactionEndpoint.BROADCAST_TX_COMMIT, fee("send"));
+      await within(this.wallet.transferFunds(o.to, new Map([["ugnot", o.ugnot]]), TransactionEndpoint.BROADCAST_TX_COMMIT, fee("send")), 60_000, "sending GNOT");
     }
   }
 }
@@ -110,15 +122,19 @@ type Adena = {
   GetAccount(): Promise<AdenaResult<{ address: string; chainId: string; coins?: string }>>;
   SwitchNetwork(chainId: string): Promise<AdenaResult>;
   AddNetwork(n: { chainId: string; chainName: string; rpcUrl: string }): Promise<AdenaResult>;
-  DoContract(tx: {
-    messages: { type: string; value: Record<string, unknown> }[];
-    gasFee: number;
-    gasWanted: number;
-    memo?: string;
-    networkInfo?: { chainId: string; rpcUrl: string };
-  }): Promise<AdenaResult>;
+  DoContract(tx: AdenaTx): Promise<AdenaResult>;
   On?(event: string, cb: (v: unknown) => void): void;
 };
+
+type AdenaTx = {
+  messages: { type: string; value: Record<string, unknown> }[];
+  gasFee: number;
+  gasWanted: number;
+  memo?: string;
+  networkInfo?: { chainId: string; rpcUrl: string };
+};
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 function adena(): Adena | undefined {
   return (window as unknown as { adena?: Adena }).adena;
@@ -163,9 +179,17 @@ export class AdenaSigner implements Signer {
     return new AdenaSigner(acct.address, net);
   }
 
+  /** Picks up a connection Adena already approved for this site, with no popup. */
+  static async resume(net: Network): Promise<AdenaSigner | null> {
+    const r = await adena()?.GetAccount();
+    if (r?.status !== "success") return null;
+    const acct = r.data as { address: string; chainId: string };
+    return acct.chainId === net.chainId ? new AdenaSigner(acct.address, net) : null;
+  }
+
   async call(func: string, args: string[], send = 0) {
-    ok(
-      await adena()!.DoContract({
+    await this.send(
+      {
         messages: [
           {
             type: "/vm.m_call",
@@ -175,9 +199,41 @@ export class AdenaSigner implements Signer {
         gasFee: feeFor(func),
         gasWanted: gasFor(func),
         networkInfo: this.where(),
-      }),
+      },
       func,
     );
+  }
+
+  /**
+   * Adena does not always settle DoContract's promise once the transaction
+   * lands, which would leave the page waiting for good. So the page also
+   * watches this account's sequence on the chain: when it goes up, the
+   * transaction is in, and Adena gets a few seconds more to say how it went.
+   * If Adena stays quiet, the next read of the table shows the outcome.
+   */
+  private async send(tx: AdenaTx, what: string) {
+    const before = await within(getSequence(this.net, this.address), 15_000, "reading your account").catch(() => null);
+    const asked = adena()!.DoContract(tx).then((r) => ({ r }));
+    if (before === null) return void ok((await asked).r, what);
+    let done = false;
+    const landed = (async () => {
+      const until = Date.now() + 5 * 60_000;
+      while (!done && Date.now() < until) {
+        await sleep(3000);
+        const now = await getSequence(this.net, this.address).catch(() => before);
+        if (now > before) return true;
+      }
+      return false;
+    })();
+    try {
+      const first = await Promise.race([asked, landed]);
+      if (typeof first === "object") return void ok(first.r, what);
+      if (!first) throw new Error(`${what}: Adena did not answer`);
+      const late = await Promise.race([asked, sleep(6000)]);
+      if (late) ok(late.r, what);
+    } finally {
+      done = true;
+    }
   }
 
   async pay(outs: { to: string; ugnot: number }[]) {
@@ -185,7 +241,7 @@ export class AdenaSigner implements Signer {
       .filter((o) => o.ugnot > 0)
       .map((o) => ({ type: "/bank.MsgSend", value: { from_address: this.address, to_address: o.to, amount: `${o.ugnot}ugnot` } }));
     if (!messages.length) return;
-    ok(await adena()!.DoContract({ messages, gasFee: feeFor("send"), gasWanted: gasFor("send"), networkInfo: this.where() }), "sending GNOT");
+    await this.send({ messages, gasFee: feeFor("send"), gasWanted: gasFor("send"), networkInfo: this.where() }, "sending GNOT");
   }
 
   // Adena switches to this chain before the approval if the wallet has moved to another.

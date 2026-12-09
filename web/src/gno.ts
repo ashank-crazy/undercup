@@ -90,6 +90,7 @@ async function abci(net: Network, path: string, data: string): Promise<string> {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "abci_query", params: { path, data: b64(data) } }),
+    signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw new Error(`${net.name} answered ${res.status}`);
   const body = await res.json();
@@ -126,6 +127,12 @@ export async function getBalance(net: Network, addr: string): Promise<number> {
   const s = raw ? JSON.parse(raw) : "";
   const m = /(\d+)ugnot/.exec(s);
   return m ? Number(m[1]) : 0;
+}
+
+/** How many transactions the chain has taken from this account. */
+export async function getSequence(net: Network, addr: string): Promise<number> {
+  const raw = await abci(net, `auth/accounts/${addr}`, "");
+  return Number((raw ? JSON.parse(raw) : null)?.BaseAccount?.sequence ?? 0);
 }
 
 export async function realmDeployed(net: Network): Promise<boolean> {

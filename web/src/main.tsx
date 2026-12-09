@@ -45,7 +45,7 @@ function Header() {
           {signer ? (
             <>
               <span className="mode">{mode === "key" ? "Table key" : "Adena"}</span>
-              <span>{short(signer.address)}</span>
+              <span className="who">{short(signer.address)}</span>
               <b>{balance === null ? "…" : gnot(balance)}</b>
             </>
           ) : mode === "adena" ? (

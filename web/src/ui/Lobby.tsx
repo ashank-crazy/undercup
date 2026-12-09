@@ -49,7 +49,13 @@ function NewTable({ onOpened }: { onOpened(id: number): void }) {
         if (!Number.isFinite(id)) throw new Error("the table opened, but I could not find it: look in the lobby");
         if (list.length) {
           await refreshBots();
-          await seatBots(net, list, id, buyInU);
+          try {
+            await seatBots(net, list, id, buyInU);
+          } catch (e) {
+            // The table is open: go there, where a bot can be seated again.
+            onOpened(id);
+            throw e;
+          }
         }
         onOpened(id);
       },

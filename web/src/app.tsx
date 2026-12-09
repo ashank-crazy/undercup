@@ -101,6 +101,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(t);
   }, [refreshBalance]);
 
+  // After a reload, pick up an Adena connection this site already has. Adena
+  // adds window.adena a moment after the page starts, so look twice.
+  useEffect(() => {
+    if (mode !== "adena" || adenaSigner) return;
+    let live = true;
+    const tryResume = () =>
+      AdenaSigner.resume(net)
+        .then((s) => live && s && setAdenaSigner((cur) => cur ?? s))
+        .catch(() => {});
+    tryResume();
+    const t = setTimeout(tryResume, 1200);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [mode, net, adenaSigner]);
+
   const connectAdena = useCallback(async () => {
     try {
       setAdenaSigner(await AdenaSigner.connect(net));
@@ -155,7 +172,8 @@ export function go(path: string) {
 }
 
 export function short(addr: string): string {
-  return addr.length > 14 ? `${addr.slice(0, 7)}…${addr.slice(-4)}` : addr;
+  // The word joiner keeps a short address on one line: browsers may break after "…".
+  return addr.length > 14 ? `${addr.slice(0, 7)}…\u2060${addr.slice(-4)}` : addr;
 }
 
 /** A steady colour per address, for seat badges. */

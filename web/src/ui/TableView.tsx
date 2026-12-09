@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { go, hue, short, useApp } from "../app";
-import { allBots, botMove, playMove } from "../bots";
+import { allBots, botMove, bots as makeBots, playMove, topUps } from "../bots";
 import { UGNOT, gnot } from "../config";
 import { getTable, type RoundLog, type Table } from "../gno";
 import { check, count } from "../rules";
@@ -287,8 +287,23 @@ function Felt({ t, mySeat, name }: { t: Table; mySeat: number; name(i: number): 
 }
 
 function Seating({ t, mySeat }: { t: Table; mySeat: number }) {
-  const { net, signer, run, busy } = useApp();
+  const { net, signer, run, busy, refreshBots } = useApp();
   const id = String(t.id);
+  const open = t.maxSeats - t.seats.length;
+  const addBot = () =>
+    run(
+      "Seating a practice bot…",
+      async () => {
+        const seated = new Set(t.seats.map((s) => s.player));
+        const have = await allBots(net);
+        const b = have.find((x) => !seated.has(x.address)) ?? (await makeBots(net, have.length + 1))[have.length];
+        const outs = await topUps(net, [b], t.buyIn);
+        if (outs.length) await signer!.pay(outs);
+        await refreshBots();
+        await b.call("Join", [id, newTip(net, b.address)], t.buyIn);
+      },
+      "Bot seated",
+    );
   const link = `${location.origin}${location.pathname}#/table/${t.id}`;
   const [copied, setCopied] = useState(false);
   return (
@@ -311,6 +326,11 @@ function Seating({ t, mySeat }: { t: Table; mySeat: number }) {
             <button className="primary" disabled={!!busy || t.seats.length < 2} onClick={() => run("Starting the game…", () => signer!.call("Start", [id]))}>
               Start with {t.seats.length}
             </button>
+            {open > 0 && (
+              <button className="ghost" disabled={!!busy || !signer} onClick={addBot}>
+                Add a practice bot
+              </button>
+            )}
             <button className="ghost" disabled={!!busy} onClick={() => run("Leaving the table…", () => signer!.call("Leave", [id]), t.buyIn ? "Left; buy-in refunded" : "Left")}>
               Leave{t.buyIn ? " and get the buy-in back" : ""}
             </button>

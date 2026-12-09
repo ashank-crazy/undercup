@@ -9,6 +9,8 @@ not the other players, not the validators, not a server.**
   [`p/nym-undercup001/liarsdice`](https://onyx.testnets.gno.land/p/nym-undercup001/liarsdice)
 - A finished game on Onyx: [table 1](https://onyx.testnets.gno.land/r/nym-undercup001/undercup:table/1),
   three players, 14 rounds, 3 GNOT paid to the winner, every hand checkable
+- Signed with Adena: [table 2](https://onyx.testnets.gno.land/r/nym-undercup001/undercup:table/2),
+  every move a wallet popup (the bot's funding, the buy-in, shake, bid, lift)
 
 Everything a realm stores is public, so a card or dice game on a chain usually
 needs a trusted dealer, an oracle, or a server holding the hands. Undercup
@@ -135,7 +137,9 @@ boards, fog-of-war, sealed-bid auctions with random tie-breaks.
 - **Table key** (default): a key the page makes and keeps in localStorage.
   Fund it once (from Adena in one click, or the faucet) and moves go straight
   to the chain, with no popups; your cup lifts itself when someone calls.
-- **Adena**: every move, including lifting your cup, is a wallet popup.
+- **Adena**: every move, including lifting your cup, is a wallet popup. After
+  each approval the page also watches your account's sequence on chain, so a
+  move that has landed never leaves the page waiting on the wallet.
 - **Practice bots**: open a table with up to five bots. The page funds them
   from your key, plays them with a simple strategy (each bot only sees its own
   cup), and can send their GNOT back afterwards.
