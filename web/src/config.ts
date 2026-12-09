@@ -3,7 +3,7 @@
 export const PKG = "gno.land/r/nym-undercup001/undercup";
 
 export type Network = {
-  id: "local" | "onyx";
+  id: "local" | "onyx" | "practice";
   name: string;
   chainId: string;
   rpc: string;
@@ -23,6 +23,14 @@ export const NETWORKS: Record<Network["id"], Network> = {
     gnoweb: "https://onyx.testnets.gno.land",
     faucet: "https://faucet.gno.land",
   },
+  // No chain at all: the realm's rules run in this browser (see practice.ts).
+  practice: {
+    id: "practice",
+    name: "Practice (no wallet)",
+    chainId: "practice",
+    rpc: "",
+    gnoweb: "https://onyx.testnets.gno.land",
+  },
   local: {
     id: "local",
     name: "Local gnodev",
@@ -36,7 +44,7 @@ export const NETWORKS: Record<Network["id"], Network> = {
 
 export function defaultNetwork(): Network {
   const saved = localStorage.getItem("undercup/network");
-  if (saved === "onyx" || saved === "local") return NETWORKS[saved];
+  if (saved === "onyx" || saved === "local" || saved === "practice") return NETWORKS[saved];
   const host = location.hostname;
   return host === "localhost" || host === "127.0.0.1" ? NETWORKS.local : NETWORKS.onyx;
 }

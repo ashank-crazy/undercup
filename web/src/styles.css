@@ -371,6 +371,33 @@ footer {
 .card.hint {
   border-color: color-mix(in oklab, var(--mark) 55%, transparent);
 }
+.card.practice-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.7rem;
+  border-color: color-mix(in oklab, var(--ok) 50%, transparent);
+  font-size: 0.92rem;
+}
+.card.practice-note b {
+  color: var(--ok);
+}
+/* A button that reads as a link inside running text. */
+button.link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--paper);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+button.link:hover:not(:disabled) {
+  background: none;
+  color: var(--mark);
+}
 
 .toasts {
   position: fixed;
@@ -558,6 +585,22 @@ footer {
 .hero p.muted {
   color: var(--muted);
   font-size: 0.95rem;
+}
+.hero-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.4rem;
+  text-shadow: none;
+}
+.hero-cta .primary {
+  padding: 0.85em 1.3em;
+  font-size: 1rem;
+}
+.hero-cta .button {
+  padding: 0.85em 1.2em;
+  font-size: 0.95rem;
+  background: color-mix(in oklab, var(--deep) 45%, transparent);
 }
 .lobby-grid {
   display: grid;
@@ -1076,6 +1119,135 @@ button.face.on {
 .how {
   max-width: 760px;
 }
+
+/* ---- leaderboard ---- */
+.leaders > h1 {
+  font-size: clamp(2.8rem, 6vw, 4.6rem);
+  line-height: 0.98;
+  margin: 0.8rem 0 1rem;
+}
+.leaders > .kicker {
+  margin-top: 1.2rem;
+}
+.leaders .lede {
+  max-width: 62ch;
+  color: color-mix(in oklab, var(--paper) 85%, var(--deep));
+  margin: 0 0 1.4rem;
+}
+.leaders-grid {
+  display: grid;
+  grid-template-columns: 1fr minmax(240px, 300px);
+  gap: 1rem;
+  align-items: start;
+}
+.leaders-side {
+  display: grid;
+  gap: 1rem;
+}
+.board {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.board th {
+  font: 500 0.68rem var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  text-align: left;
+  padding: 0 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+.board td {
+  padding: 0.6rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.board .num {
+  text-align: right;
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+.board .rank {
+  font: 400 1.3rem/1 var(--serif);
+  color: var(--paper);
+  width: 2rem;
+}
+.board tr.me td {
+  background: var(--tint);
+}
+.board tr.me .rank {
+  color: var(--mark);
+}
+.who-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.who-cell .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+}
+.chip {
+  font: 500 0.66rem var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--mark);
+  border: 1px solid color-mix(in oklab, var(--mark) 45%, transparent);
+  border-radius: 999px;
+  padding: 0.18em 0.6em;
+}
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+  margin: 0.6rem 0 0;
+}
+.stats dt {
+  font: 500 0.66rem var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+.stats dd {
+  margin: 0.15rem 0 0;
+  font: 400 1.9rem/1 var(--serif);
+  color: var(--paper);
+}
+.titles {
+  list-style: none;
+  padding: 0;
+  margin: 0.6rem 0 0;
+  display: grid;
+  gap: 0.7rem;
+}
+.titles li {
+  display: grid;
+  gap: 0.1rem;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.titles b {
+  color: var(--text);
+  font-weight: 600;
+}
+.titles li.held b {
+  color: var(--mark);
+}
+.seat .style {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
 .how > h1 {
   font-size: clamp(2.8rem, 6vw, 4.6rem);
   line-height: 0.98;
@@ -1143,7 +1315,8 @@ button.face.on {
     padding: 1.6rem 0 2rem;
   }
   .lobby-grid,
-  .play-grid {
+  .play-grid,
+  .leaders-grid {
     grid-template-columns: 1fr;
   }
   .table-head h1 {
@@ -1158,6 +1331,22 @@ button.face.on {
   button.account .who {
     display: none;
   }
+  .card.practice-note {
+    flex-direction: column;
+    align-items: start;
+  }
+  header nav {
+    gap: 0.85rem;
+  }
+  header nav a {
+    letter-spacing: 0.07em;
+  }
+  header select {
+    font-size: 0.8rem;
+  }
+  .board .wide {
+    display: none;
+  }
 }
 
 @media (max-width: 360px) {
@@ -1165,13 +1354,14 @@ button.face.on {
     display: none;
   }
   header nav {
-    gap: 0.9rem;
+    gap: 0.6rem;
   }
   header nav a {
-    letter-spacing: 0.06em;
+    letter-spacing: 0.03em;
   }
   header select {
-    font-size: 0.8rem;
+    font-size: 0.76rem;
+    padding-right: 1.9em;
   }
 }
 

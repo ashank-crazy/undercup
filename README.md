@@ -3,7 +3,8 @@
 **Liar's dice on gno.land, where nobody sees your dice until the cups come up:
 not the other players, not the validators, not a server.**
 
-- Play: https://undercup.tameimpala.workers.dev (Onyx testnet)
+- Play: https://undercup.tameimpala.workers.dev (Onyx testnet), or press
+  **Try a practice game** there to play two bots at once, with no wallet
 - Realm: [`gno.land/r/nym-undercup001/undercup`](https://onyx.testnets.gno.land/r/nym-undercup001/undercup)
 - Packages: [`p/nym-undercup001/cup`](https://onyx.testnets.gno.land/p/nym-undercup001/cup) ·
   [`p/nym-undercup001/liarsdice`](https://onyx.testnets.gno.land/p/nym-undercup001/liarsdice)
@@ -16,6 +17,24 @@ Everything a realm stores is public, so a card or dice game on a chain usually
 needs a trusted dealer, an oracle, or a server holding the hands. Undercup
 needs none of them. Each player's dice come from a hash chain only their own
 browser can extend, and the realm checks every hand when it is revealed.
+
+## Try it in two minutes
+
+1. **No wallet:** open the app and press **Try a practice game**. You're dealt
+   in against two bots, Brannock (careful) and Pip (bold). The realm's rules run
+   in your browser (`web/src/practice.ts`, a port of `table.gno`), with the
+   same hash-chained dice, and every round you lift is re-checked on the page.
+2. **On chain:** switch to **Onyx testnet**. Fund the table key from Adena in
+   one click (or the faucet), or pick **Adena** to sign every move yourself,
+   then press **Play against bots** or send a friend the table link.
+3. **Check it:** open a finished game on gnoweb, such as
+   [table 1](https://onyx.testnets.gno.land/r/nym-undercup001/undercup:table/1).
+   Each round's page lists the links and salt, so you can re-roll every hand
+   by hand.
+4. **Leaders:** the **Leaders** page reads the realm's own leaderboard
+   ([gnoweb](https://onyx.testnets.gno.land/r/nym-undercup001/undercup:leaders))
+   and gives tavern titles (Bloodhound, Silver tongue, Brazen…) earned from
+   each player's on-chain record.
 
 ## The game
 
@@ -87,13 +106,26 @@ gnoweb pages, with the inputs to check it by hand.
 What the protocol does not stop: players colluding off-chain (as in any online
 card game), and a player abandoning a game (the clock and `Nudge` handle that).
 
+### Limits, plainly
+
+- The seeds behind your cups live in the browser you sat down from. Finish a
+  game where you started it; another device can watch, not play.
+- Bots are run by the page of the player who opened the table, with a simple
+  strategy. Close that page and they stop, and the clock puts them out.
+- Practice games run only in your browser: they are not on chain and not on
+  the leaderboard.
+- Deployed realms can't be changed, so the gnoweb pages keep two small
+  wording slips ("There were 1", and "free" for zero GNOT won).
+- Testnet only: GNOT on Onyx has no value.
+
 ## What's in the repo
 
 ```
 gno/p/cup/         hash chains, salts and dice rolls: any hidden-hand game can import it
 gno/p/liarsdice/   bidding rules, counting with wild ones, the lowest legal raise
 gno/r/undercup/    the realm: tables, buy-ins and payouts, clocks, stats, gnoweb pages, JSON for clients
-web/               React client: lobby, table, Adena or in-browser key, practice bots
+web/               React client: lobby, table, leaderboard, Adena or in-browser key, bots,
+                   and a practice engine that runs the realm's rules with no chain
 scripts/           a gnokey driver that plays full games from the shell, and the deploy script
 ```
 
@@ -140,9 +172,18 @@ boards, fog-of-war, sealed-bid auctions with random tie-breaks.
 - **Adena**: every move, including lifting your cup, is a wallet popup. After
   each approval the page also watches your account's sequence on chain, so a
   move that has landed never leaves the page waiting on the wallet.
-- **Practice bots**: open a table with up to five bots. The page funds them
-  from your key, plays them with a simple strategy (each bot only sees its own
-  cup), and can send their GNOT back afterwards.
+- **Practice, no wallet**: the network menu's **Practice** runs the realm's
+  table in the browser with play money. Same calls, same JSON, same dice and
+  the same checks; nothing is sent to a chain, and the record stays in the
+  browser.
+- **Bots**: open a table with up to five. They play as a crew of regulars
+  with their own styles: Brannock (careful), Pip (bold), Old Wren (sly), Moss
+  (steady) and Tilly (reckless). Each bot only ever sees its own cup. On
+  Onyx the page funds them from your key and can send their GNOT back.
+- **Leaders**: the realm's leaderboard with tavern titles earned from
+  on-chain stats, and your own record.
+- **Your turn**: the tab title says so, and a soft knock sounds if the tab is
+  out of sight.
 - Odds on the bid you're about to make and on the bid you're facing, from
   what you can see.
 
@@ -161,6 +202,15 @@ git clone https://github.com/gnolang/gno && make -C gno install
 ```bash
 cd gno && gno test ./...
 ```
+
+```bash
+cd web && npm test
+```
+
+24 Gno tests (the shared chain/salt/roll vector, every bidding rule, full
+games, clocks in every phase, refunds, voided rounds) and 5 web tests: the
+TypeScript port against the same vector and rules, and whole practice games
+played through the engine, then checked the way the page checks a real table.
 
 ```bash
 gnodev local -C gno -empty-blocks

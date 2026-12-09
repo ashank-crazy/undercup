@@ -86,7 +86,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     else setBots(new Map());
   }, [net, refreshBots]);
 
-  const signer: Signer | null = mode === "adena" ? adenaSigner : keySigner;
+  // A practice table has no chain for Adena to sign on, so it always uses the table key.
+  const signer: Signer | null = mode === "adena" && net.id !== "practice" ? adenaSigner : keySigner;
 
   const refreshBalance = useCallback(() => {
     if (!signer) return;
@@ -104,7 +105,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // After a reload, pick up an Adena connection this site already has. Adena
   // adds window.adena a moment after the page starts, so look twice.
   useEffect(() => {
-    if (mode !== "adena" || adenaSigner) return;
+    if (mode !== "adena" || adenaSigner || net.id === "practice") return;
     let live = true;
     const tryResume = () =>
       AdenaSigner.resume(net)
@@ -165,6 +166,28 @@ export function useRoute(): string[] {
     return () => removeEventListener("hashchange", on);
   }, []);
   return parts;
+}
+
+const QUICK = "undercup/quick-practice";
+
+/** Switches to practice and asks the lobby to deal a game against bots at once. */
+export function startPractice(net: Network, setNet: (id: Network["id"]) => void) {
+  sessionStorage.setItem(QUICK, "1");
+  if (net.id !== "practice") setNet("practice");
+  if (location.hash.replace(/^#\/?/, "")) go("");
+  dispatchEvent(new Event(QUICK));
+}
+
+/** True once, when a practice game was asked for and not yet dealt. */
+export function takeQuickPractice(): boolean {
+  if (sessionStorage.getItem(QUICK) !== "1") return false;
+  sessionStorage.removeItem(QUICK);
+  return true;
+}
+
+export function onQuickPractice(fn: () => void): () => void {
+  addEventListener(QUICK, fn);
+  return () => removeEventListener(QUICK, fn);
 }
 
 export function go(path: string) {

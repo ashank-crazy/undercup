@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { go, hue, short, useApp } from "../app";
-import { allBots, botMove, bots as makeBots, playMove, topUps } from "../bots";
+import { go, hue, short, startPractice, useApp } from "../app";
+import { allBots, botMove, botName, bots as makeBots, crew, playMove, topUps } from "../bots";
 import { UGNOT, gnot } from "../config";
 import { getTable, type RoundLog, type Table } from "../gno";
 import { check, count } from "../rules";
 import { linksFor, myHand, newTip, nextLink } from "../seeds";
 import { atLeast, verifyRounds } from "../verify";
 import { errText, type KeySigner } from "../wallet";
-import { Cup, Die, Hand } from "./Dice";
+import { Cup, Die, Hand, knock } from "./Dice";
 import { clockText } from "./Lobby";
 
 const faceName = (f: number, n = 2) => (n === 1 ? ["", "one", "two", "three", "four", "five", "six"][f] : ["", "1s", "2s", "3s", "4s", "5s", "6s"][f]);
@@ -33,7 +33,9 @@ function Countdown({ deadline, offset }: { deadline: number; offset: number }) {
 }
 
 export function TableView({ id }: { id: number }) {
-  const { net, signer, mode, run, busy, bots, epoch, toast } = useApp();
+  const { net, signer, run, busy, bots, epoch, toast } = useApp();
+  // The signer, not the saved mode: a practice table always plays with the table key.
+  const mode = signer?.kind ?? "key";
   const [t, setT] = useState<Table | null | undefined>(undefined);
   const [offset, setOffset] = useState(0);
   const [tick, setTick] = useState(0);
@@ -68,7 +70,7 @@ export function TableView({ id }: { id: number }) {
   const lostSeed = !!(t && me && seat && !seat.out && live && !linksFor(net, me, seat));
   const needsReveal = !!(t && seat && !seat.out && (t.phase === "shaking" || t.phase === "lifting") && !seat.shown);
 
-  const name = (addr: string) => (addr === me ? "You" : bots.has(addr) ? `Bot ${bots.get(addr)}` : short(addr));
+  const name = (addr: string) => (addr === me ? "You" : bots.has(addr) ? botName(bots.get(addr)!) : short(addr));
   const seatName = (i: number) => (t && t.seats[i] ? name(t.seats[i].player) : `seat ${i + 1}`);
 
   // ---- my cup: lift it on my own when the page holds the key ----
@@ -89,6 +91,19 @@ export function TableView({ id }: { id: number }) {
     });
   });
 
+  // ---- your turn: say so in the tab title, and knock if the tab is out of sight ----
+  const myTurn = !!t && mySeat >= 0 && !seat?.out && ((t.phase === "bidding" && t.turn === mySeat) || (needsReveal && mode === "adena"));
+  const turnKey = t ? `${t.id}:${t.phase}:${t.round}:${t.bids?.length ?? 0}` : "";
+  useEffect(() => {
+    if (!myTurn) return;
+    const before = document.title;
+    document.title = "● Your turn · Undercup";
+    if (document.hidden) knock();
+    return () => {
+      document.title = before;
+    };
+  }, [myTurn, turnKey]);
+
   // ---- practice bots seated here ----
   const botSigners = useRef(new Map<string, KeySigner>());
   const attempted = useRef(new Set<string>());
@@ -97,14 +112,14 @@ export function TableView({ id }: { id: number }) {
   // key (at most every 20s); with Adena you top it up from the account menu.
   const feedBot = async (addr: string) => {
     const n = bots.get(addr);
-    if (signer?.kind !== "key") return toast("error", `Bot ${n} is out of GNOT. Fund it from the account menu, or the clock will put it out.`);
+    if (signer?.kind !== "key") return toast("error", `${botName(n!)} is out of GNOT. Fund your bots from the account menu, or the clock will put them out.`);
     if (Date.now() - (fed.current.get(addr) ?? 0) < 20000) return;
     fed.current.set(addr, Date.now());
     try {
       await signer.pay([{ to: addr, ugnot: 2 * UGNOT }]);
-      toast("info", `Bot ${n} ran low on GNOT, so your table key sent it 2 GNOT.`);
+      toast("info", `${botName(n!)} ran low on GNOT, so your table key sent 2 GNOT over.`);
     } catch (e) {
-      toast("error", `Bot ${n} is out of GNOT and the top-up failed: ${errText(e)}`);
+      toast("error", `${botName(n!)} is out of GNOT and the top-up failed: ${errText(e)}`);
     }
   };
   const botSeats = t ? t.seats.map((s, i) => (bots.has(s.player) ? i : -1)).filter((i) => i >= 0) : [];
@@ -116,7 +131,7 @@ export function TableView({ id }: { id: number }) {
       for (const i of botSeats) {
         const addr = t.seats[i].player;
         const s = botSigners.current.get(addr);
-        const m = s && botMove(net, t, i, addr);
+        const m = s && botMove(net, t, i, addr, crew(bots.get(addr)!));
         if (!s || !m || cancelled) continue;
         const k = `${t.id}:${t.phase}:${t.round}:${t.rounds}:${t.bids?.length ?? 0}:${t.seats[i].step}:${i}`;
         if (attempted.current.has(k)) continue;
@@ -196,7 +211,9 @@ export function TableView({ id }: { id: number }) {
                 {hand ? (
                   <>
                     <Hand dice={hand} size={52} face={t.bid?.qty ? t.bid.face : undefined} />
-                    <p className="muted small">Only this browser can see these. The chain holds a hash of the secret they come from.</p>
+                    <p className="muted small">
+                      Only this browser can see these. The {net.id === "practice" ? "table" : "chain"} holds a hash of the secret they come from.
+                    </p>
                   </>
                 ) : t.phase === "shaking" ? (
                   <p className="muted">{seat!.shown ? "Shaken. Waiting for the others…" : "Shaking…"}</p>
@@ -241,6 +258,7 @@ export function TableView({ id }: { id: number }) {
 }
 
 function Felt({ t, mySeat, name }: { t: Table; mySeat: number; name(i: number): string }) {
+  const { bots } = useApp();
   const empty = t.phase === "seating" ? t.maxSeats - t.seats.length : 0;
   return (
     <div className="felt">
@@ -270,7 +288,10 @@ function Felt({ t, mySeat, name }: { t: Table; mySeat: number; name(i: number): 
             <span className="badge" style={{ background: `hsl(${hue(s.player)} 50% 46%)` }}>
               {i + 1}
             </span>
-            <span className="who">{name(i)}</span>
+            <span className="who">
+              {name(i)}
+              {bots.has(s.player) && <small className="style"> · {crew(bots.get(s.player)!).style}</small>}
+            </span>
             {t.phase === "seating" ? <Cup n={t.startDice} size={38} /> : s.out ? <span className="no-cup">—</span> : <Cup n={s.dice} size={38} lifted={s.shown} />}
             <span className="status">{status}</span>
           </div>
@@ -525,7 +546,7 @@ function Nudge({ t, offset, name }: { t: Table; offset: number; name(i: number):
 }
 
 function GameOver({ t, name, mySeat }: { t: Table; name(i: number): string; mySeat: number }) {
-  const { bots } = useApp();
+  const { net, setNet, bots } = useApp();
   const won = t.winner >= 0 && t.winner === mySeat;
   const practice = t.seats.some((s) => bots.has(s.player));
   return (
@@ -536,9 +557,12 @@ function GameOver({ t, name, mySeat }: { t: Table; name(i: number): string; mySe
         {t.buyIn > 0 && t.winner >= 0 && ` · ${gnot(t.buyIn * t.seats.length)} paid to ${name(t.winner) === "You" ? "you" : name(t.winner)}`}
       </p>
       <div className="row">
-        <button className="primary" onClick={() => go("")}>
+        <button className="primary" onClick={() => (net.id === "practice" ? startPractice(net, setNet) : go(""))}>
           {practice ? "Play again" : "Back to the tables"}
         </button>
+        <a className="button ghost" href="#/leaders">
+          See the leaderboard
+        </a>
       </div>
     </section>
   );
@@ -619,13 +643,17 @@ function Rounds({ t, name }: { t: Table; name(i: number): string }) {
       {log.map(({ r, c, i }) => (
         <RoundCard key={i} t={t} r={r} check={c} name={name} open={i === t.log!.length - 1} />
       ))}
-      <p className="muted small">
-        The same record lives on chain:{" "}
-        <a href={`${net.gnoweb}/r/nym-undercup001/undercup:table/${t.id}`} target="_blank" rel="noreferrer">
-          table {t.id} on gnoweb
-        </a>
-        .
-      </p>
+      {net.id === "practice" ? (
+        <p className="muted small">A practice game: this record lives only in this browser.</p>
+      ) : (
+        <p className="muted small">
+          The same record lives on chain:{" "}
+          <a href={`${net.gnoweb}/r/nym-undercup001/undercup:table/${t.id}`} target="_blank" rel="noreferrer">
+            table {t.id} on gnoweb
+          </a>
+          .
+        </p>
+      )}
     </section>
   );
 }

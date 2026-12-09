@@ -41,3 +41,28 @@ export function Hand({ dice, face, size = 34 }: { dice: number[]; face?: number;
     </span>
   );
 }
+
+let audio: AudioContext | null = null;
+
+/** Two soft knocks, as on a tavern table: your turn, while the tab was out of sight. */
+export function knock() {
+  try {
+    audio ??= new AudioContext();
+    const t0 = audio.currentTime;
+    for (const at of [0, 0.16]) {
+      const o = audio.createOscillator();
+      const g = audio.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(180, t0 + at);
+      o.frequency.exponentialRampToValueAtTime(70, t0 + at + 0.12);
+      g.gain.setValueAtTime(0.0001, t0 + at);
+      g.gain.exponentialRampToValueAtTime(0.35, t0 + at + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + 0.14);
+      o.connect(g).connect(audio.destination);
+      o.start(t0 + at);
+      o.stop(t0 + at + 0.16);
+    }
+  } catch {
+    // no sound: the title still says it
+  }
+}

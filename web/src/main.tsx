@@ -1,10 +1,11 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { AppProvider, short, useApp, useRoute } from "./app";
+import { AppProvider, short, startPractice, useApp, useRoute } from "./app";
 import { NETWORKS, gnot } from "./config";
 import { realmDeployed } from "./gno";
 import { Backdrop } from "./ui/Backdrop";
 import { How } from "./ui/How";
+import { Leaders } from "./ui/Leaders";
 import { Lobby } from "./ui/Lobby";
 import { TableView } from "./ui/TableView";
 import { WalletPanel } from "./ui/Wallet";
@@ -26,8 +27,11 @@ function Header() {
           <span>Undercup</span>
         </a>
         <nav>
-          <a href="#/" className={route[0] !== "how" ? "on" : ""}>
+          <a href="#/" className={route[0] !== "how" && route[0] !== "leaders" ? "on" : ""}>
             Tables
+          </a>
+          <a href="#/leaders" className={route[0] === "leaders" ? "on" : ""}>
+            Leaders
           </a>
           <a href="#/how" className={route[0] === "how" ? "on" : ""}>
             How it works
@@ -44,7 +48,7 @@ function Header() {
         <button className={"account" + (open ? " on" : "")} onClick={() => setOpen(!open)} aria-expanded={open}>
           {signer ? (
             <>
-              <span className="mode">{mode === "key" ? "Table key" : "Adena"}</span>
+              <span className="mode">{net.id === "practice" ? "Practice" : mode === "key" ? "Table key" : "Adena"}</span>
               <span className="who">{short(signer.address)}</span>
               <b>{balance === null ? "…" : gnot(balance)}</b>
             </>
@@ -99,11 +103,19 @@ function NotHere() {
 
 function Shell() {
   const route = useRoute();
-  const { net, signer, balance, mode } = useApp();
+  const { net, setNet, signer, balance } = useApp();
   const page =
-    route[0] === "table" && route[1] ? <TableView key={route[1]} id={Number(route[1])} /> : route[0] === "how" ? <How /> : <Lobby />;
-  const broke = signer && balance === 0 && mode === "key";
-  const scene = route[0] === "table" && route[1] ? "table" : route[0] === "how" ? "how" : "lobby";
+    route[0] === "table" && route[1] ? (
+      <TableView key={route[1]} id={Number(route[1])} />
+    ) : route[0] === "how" ? (
+      <How />
+    ) : route[0] === "leaders" ? (
+      <Leaders />
+    ) : (
+      <Lobby />
+    );
+  const broke = signer && balance === 0 && signer.kind === "key" && net.id !== "practice";
+  const scene = route[0] === "table" && route[1] ? "table" : route[0] === "how" || route[0] === "leaders" ? "how" : "lobby";
   return (
     <>
       <Backdrop scene={scene} />
@@ -113,7 +125,21 @@ function Shell() {
         {broke && route[0] !== "how" && (
           <div className="card hint">
             Your table key on {net.name} has no GNOT yet. Open the account menu at the top right to fund it
-            {net.devFaucet ? " (there's a dev top-up on this local chain)" : " from Adena or the faucet"}.
+            {net.devFaucet ? " (there's a dev top-up on this local chain)" : " from Adena or the faucet"}.{" "}
+            <button className="link" onClick={() => startPractice(net, setNet)}>
+              Or play a practice game now, no wallet needed.
+            </button>
+          </div>
+        )}
+        {net.id === "practice" && route[0] !== "how" && (
+          <div className="card hint practice-note">
+            <span>
+              <b>Practice.</b> The realm's rules run in this browser with play money: the same hash-chained dice and the same checks, with nothing sent to a
+              chain.
+            </span>
+            <button className="ghost small" onClick={() => setNet("onyx")}>
+              Play on Onyx
+            </button>
           </div>
         )}
         {page}

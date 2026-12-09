@@ -3,8 +3,8 @@
 // link must hash to the one its seat showed before, and every salt must come
 // from the links lifted the round before.
 
-import { follows, hex, roll, salt, unhex } from "./cup";
-import type { Table } from "./gno";
+import { follows, hex, roll, salt, unhex } from "./cup.ts";
+import type { Table } from "./gno.ts";
 
 export type RoundCheck = { hands: boolean; links: boolean | null; salt: boolean | null };
 

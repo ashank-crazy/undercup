@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { go, hue, short, useApp } from "../app";
-import { bots as makeBots, seatBots, topUps } from "../bots";
+import { go, hue, onQuickPractice, short, startPractice, takeQuickPractice, useApp } from "../app";
+import { botName, bots as makeBots, seatBots, topUps } from "../bots";
 import { GAS_FEE, UGNOT, gnot } from "../config";
 import { getLobby, getPlayer, type Lobby as LobbyData, type Table } from "../gno";
 import { newTip } from "../seeds";
+import type { KeySigner } from "../wallet";
 
 const CLOCKS: [number, string][] = [
   [30, "30s"],
@@ -32,7 +33,19 @@ function NewTable({ onOpened }: { onOpened(id: number): void }) {
   const buyInU = Math.round((Number(buyIn) || 0) * UGNOT);
   const bad = !(Number(buyIn) >= 0) || buyInU > 1_000_000 * UGNOT;
 
-  const open = () =>
+  // "Try a practice game": deal you in against two bots as soon as the practice key is ready.
+  const [asked, setAsked] = useState(0);
+  useEffect(() => onQuickPractice(() => setAsked((n) => n + 1)), []);
+  const practiceKey = net.id === "practice" && signer?.kind === "key" && (signer as KeySigner).practice;
+  useEffect(() => {
+    if (!practiceKey || busy || !takeQuickPractice()) return;
+    openWith({ seats: 3, dice: 3, clock: 120, buyInU: UGNOT, bots: 2 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [practiceKey, asked, busy]);
+
+  type Opts = { seats: number; dice: number; clock: number; buyInU: number; bots: number };
+  const open = () => openWith({ seats, dice, clock, buyInU, bots });
+  const openWith = ({ seats, dice, clock, buyInU, bots }: Opts) =>
     run(
       bots ? "Setting up a practice table…" : "Opening a table…",
       async () => {
@@ -134,7 +147,7 @@ function TableRow({ t, me }: { t: Table; me?: string }) {
   const { bots } = useApp();
   const mine = me && t.seats.some((s) => s.player === me);
   const winner = t.winner >= 0 ? t.seats[t.winner]?.player : null;
-  const who = (a: string) => (a === me ? "you" : bots.has(a) ? `your bot ${bots.get(a)}` : short(a));
+  const who = (a: string) => (a === me ? "you" : bots.has(a) ? botName(bots.get(a)!) : short(a));
   return (
     <a className={"table-row" + (mine ? " mine" : "")} href={`#/table/${t.id}`}>
       <span className="tid">#{t.id}</span>
@@ -153,7 +166,7 @@ function TableRow({ t, me }: { t: Table; me?: string }) {
 }
 
 export function Lobby() {
-  const { net, signer, epoch } = useApp();
+  const { net, setNet, signer, epoch } = useApp();
   const [data, setData] = useState<LobbyData | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -186,9 +199,15 @@ export function Lobby() {
           Bid on what's hiding under everyone's cups, or call the last bidder a liar. Your dice are rolled from a secret only your browser holds, so nobody
           sees them: not the other players, not the validators, not this page's server. When someone calls, every cup comes up and the realm counts.
         </p>
-        <p className="muted">
-          Ones are wild. Lose a die when you're wrong. Last cup standing takes the pot. <a href="#/how">How the hidden dice work</a>
-        </p>
+        <p className="muted">Ones are wild. Lose a die when you're wrong. Last cup standing takes the pot.</p>
+        <div className="hero-cta">
+          <button className="primary" onClick={() => startPractice(net, setNet)}>
+            {net.id === "practice" ? "Deal me in against two bots" : "Try a practice game · no wallet"}
+          </button>
+          <a className="button ghost" href="#/how">
+            How the hidden dice work
+          </a>
+        </div>
       </section>
 
       {err && (

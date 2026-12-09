@@ -11,6 +11,7 @@ import { TransactionEndpoint, generateEntropy } from "@gnolang/tm2-js-client";
 import { Bip39, EnglishMnemonic } from "@cosmjs/crypto";
 import { feeFor, gasFor, PKG, type Network } from "./config";
 import { getSequence } from "./gno";
+import { practiceCall, practicePay } from "./practice";
 
 export interface Signer {
   kind: "key" | "adena";
@@ -65,20 +66,25 @@ export class KeySigner implements Signer {
   private constructor(
     public address: string,
     private wallet: GnoWallet,
+    /** True for a key that plays only at practice tables, in this browser. */
+    public readonly practice: boolean,
   ) {}
 
   static async fromMnemonic(net: Network, mnemonic: string): Promise<KeySigner> {
     const wallet = await GnoWallet.fromMnemonic(mnemonic);
-    wallet.connect(await provider(net));
-    return new KeySigner(await wallet.getAddress(), wallet);
+    const practice = net.id === "practice";
+    if (!practice) wallet.connect(await provider(net));
+    return new KeySigner(await wallet.getAddress(), wallet, practice);
   }
 
   async call(func: string, args: string[], send = 0) {
+    if (this.practice) return practiceCall(this.address, func, args, send);
     const funds = send > 0 ? new Map([["ugnot", send]]) : undefined;
     await within(this.wallet.callMethod(PKG, func, args, TransactionEndpoint.BROADCAST_TX_COMMIT, funds, undefined, fee(func)), 60_000, func);
   }
 
   async pay(outs: { to: string; ugnot: number }[]) {
+    if (this.practice) return practicePay(this.address, outs);
     for (const o of outs) {
       if (o.ugnot <= 0) continue;
       await within(this.wallet.transferFunds(o.to, new Map([["ugnot", o.ugnot]]), TransactionEndpoint.BROADCAST_TX_COMMIT, fee("send")), 60_000, "sending GNOT");

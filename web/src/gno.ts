@@ -1,6 +1,7 @@
 // Reads from the chain: plain JSON-RPC abci_query calls, no wallet needed.
 
 import { PKG, type Network } from "./config";
+import { practiceBalance, practiceLobby, practicePlayer, practiceSequence, practiceStats, practiceTable } from "./practice";
 
 export type Seat = {
   player: string;
@@ -109,20 +110,61 @@ async function evalString(net: Network, expr: string): Promise<string> {
 }
 
 export async function getTable(net: Network, id: number): Promise<Table | null> {
+  if (net.id === "practice") return practiceTable(id | 0);
   return JSON.parse(await evalString(net, `TableJSON(${id | 0})`));
 }
 
 export async function getLobby(net: Network): Promise<Lobby> {
+  if (net.id === "practice") return practiceLobby();
   return JSON.parse(await evalString(net, "LobbyJSON()"));
 }
 
 export async function getPlayer(net: Network, addr: string): Promise<PlayerInfo> {
   if (!/^g1[0-9a-z]{38}$/.test(addr)) throw new Error("bad address");
+  if (net.id === "practice") return practicePlayer(addr);
   return JSON.parse(await evalString(net, `PlayerJSON(address("${addr}"))`));
+}
+
+export type Leader = {
+  addr: string;
+  wins: number;
+  games: number;
+  bids: number;
+  calls: number;
+  callsRight: number;
+  caught: number;
+  won: number;
+};
+
+/** The realm's order: wins, then lies caught, then address. */
+export function rankLeaders(rows: Leader[]): Leader[] {
+  return [...rows].sort((a, b) => b.wins - a.wins || b.callsRight - a.callsRight || (a.addr < b.addr ? -1 : a.addr > b.addr ? 1 : 0));
+}
+
+function parseGnot(s: string): number {
+  const m = /([\d.]+) GNOT/.exec(s);
+  return m ? Math.round(Number(m[1]) * 1_000_000) : 0;
+}
+
+/**
+ * The top 25 players, read from the realm's own leaderboard page
+ * (Render(":leaders")), so the order is the realm's, not the page's.
+ */
+export async function getLeaders(net: Network): Promise<Leader[]> {
+  if (net.id === "practice") return rankLeaders(practiceStats().map(({ addr, st }) => ({ addr, ...st }))).slice(0, 25);
+  const md = await abci(net, "vm/qrender", `${PKG}:leaders`);
+  const rows: Leader[] = [];
+  const row = /^\| \d+ \| \[[^\]]*\]\(\/u\/(g1[0-9a-z]{38})\) \| (\d+) \| (\d+) \| (\d+)\/(\d+) \| (\d+) \| (\d+) \| ([^|]+) \|$/;
+  for (const line of md.split("\n")) {
+    const m = row.exec(line.trim());
+    if (m) rows.push({ addr: m[1], wins: +m[2], games: +m[3], callsRight: +m[4], calls: +m[5], caught: +m[6], bids: +m[7], won: parseGnot(m[8]) });
+  }
+  return rows;
 }
 
 /** The account's ugnot balance (0 for an account the chain has never seen). */
 export async function getBalance(net: Network, addr: string): Promise<number> {
+  if (net.id === "practice") return practiceBalance(addr);
   const raw = await abci(net, `bank/balances/${addr}`, "");
   const s = raw ? JSON.parse(raw) : "";
   const m = /(\d+)ugnot/.exec(s);
@@ -131,6 +173,7 @@ export async function getBalance(net: Network, addr: string): Promise<number> {
 
 /** How many transactions the chain has taken from this account. */
 export async function getSequence(net: Network, addr: string): Promise<number> {
+  if (net.id === "practice") return practiceSequence(addr);
   const raw = await abci(net, `auth/accounts/${addr}`, "");
   return Number((raw ? JSON.parse(raw) : null)?.BaseAccount?.sequence ?? 0);
 }

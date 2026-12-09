@@ -67,31 +67,56 @@ export async function topUps(net: Network, list: KeySigner[], buyIn: number) {
 type Move = { kind: "reveal"; link: string } | { kind: "bid"; qty: number; face: number } | { kind: "call" };
 
 /**
- * A plain strategy: call when the bid needs more dice than you hold plus your
- * share of the unseen ones; otherwise make the lowest legal bid on your best
- * face, and now and then on a random one.
+ * The regulars your bots play as. slack is how far past the odds a bid may
+ * go before they call it; bluff is how often they bid a face they don't
+ * hold; raise is how often they bid one more than the lowest they could.
  */
-export function choose(t: Table, hand: number[], rand = Math.random): Move {
+export type Style = { name: string; style: string; slack: number; bluff: number; raise: number };
+
+export const CREW: Style[] = [
+  { name: "Brannock", style: "careful", slack: -0.4, bluff: 0.05, raise: 0 },
+  { name: "Pip", style: "bold", slack: 0.9, bluff: 0.3, raise: 0.35 },
+  { name: "Old Wren", style: "sly", slack: 0.4, bluff: 0.45, raise: 0.1 },
+  { name: "Moss", style: "steady", slack: 0.3, bluff: 0.15, raise: 0.1 },
+  { name: "Tilly", style: "reckless", slack: 1.5, bluff: 0.35, raise: 0.5 },
+];
+
+/** The regular who plays as your bot number n (1-based). */
+export function crew(n: number): Style {
+  return CREW[(Math.max(1, n) - 1) % CREW.length];
+}
+
+export function botName(n: number): string {
+  return crew(n).name;
+}
+
+/**
+ * Call when the bid needs more dice than you hold plus your share of the
+ * unseen ones, give or take the style's slack; otherwise bid on your best
+ * face, or on a bluff, at the lowest legal quantity or one more.
+ */
+export function choose(t: Table, hand: number[], rand = Math.random, style: Style = CREW[3]): Move {
   const bid = t.bid ?? { qty: 0, face: 0 };
   const lowest = t.lowest ?? [];
   const unseen = t.totalDice - hand.length;
   if (bid.qty > 0) {
     const odds = bid.face === 1 ? 1 / 6 : 1 / 3;
-    if (bid.qty > count([hand], bid.face) + unseen * odds + rand() * 0.8) return { kind: "call" };
+    if (bid.qty > count([hand], bid.face) + unseen * odds + style.slack + rand() * 0.8) return { kind: "call" };
   }
   let best = 2;
   for (let f = 2; f <= 6; f++) if (count([hand], f) >= count([hand], best)) best = f;
-  if (rand() < 0.2) best = 2 + Math.floor(rand() * 5);
+  if (rand() < style.bluff) best = 2 + Math.floor(rand() * 5);
   let qty = lowest[best] ?? 0;
   if (!qty) {
     for (let f = 6; f >= 1 && !qty; f--) if (lowest[f]) ((best = f), (qty = lowest[f]));
   }
   if (!qty) return { kind: "call" };
+  if (qty < t.totalDice && rand() < style.raise) qty++;
   return { kind: "bid", qty, face: best };
 }
 
 /** The move a bot at this seat should make now, if any. */
-export function botMove(net: Network, t: Table, seatIndex: number, addr: string, rand = Math.random): Move | null {
+export function botMove(net: Network, t: Table, seatIndex: number, addr: string, style?: Style, rand = Math.random): Move | null {
   const seat = t.seats[seatIndex];
   if (!seat || seat.out) return null;
   if ((t.phase === "shaking" || t.phase === "lifting") && !seat.shown) {
@@ -100,7 +125,7 @@ export function botMove(net: Network, t: Table, seatIndex: number, addr: string,
   }
   if (t.phase === "bidding" && t.turn === seatIndex) {
     const hand = myHand(net, addr, t, seatIndex);
-    return hand ? choose(t, hand, rand) : null;
+    return hand ? choose(t, hand, rand, style) : null;
   }
   return null;
 }
