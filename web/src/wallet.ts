@@ -110,7 +110,13 @@ type Adena = {
   GetAccount(): Promise<AdenaResult<{ address: string; chainId: string; coins?: string }>>;
   SwitchNetwork(chainId: string): Promise<AdenaResult>;
   AddNetwork(n: { chainId: string; chainName: string; rpcUrl: string }): Promise<AdenaResult>;
-  DoContract(tx: { messages: { type: string; value: Record<string, unknown> }[]; gasFee: number; gasWanted: number; memo?: string }): Promise<AdenaResult>;
+  DoContract(tx: {
+    messages: { type: string; value: Record<string, unknown> }[];
+    gasFee: number;
+    gasWanted: number;
+    memo?: string;
+    networkInfo?: { chainId: string; rpcUrl: string };
+  }): Promise<AdenaResult>;
   On?(event: string, cb: (v: unknown) => void): void;
 };
 
@@ -134,7 +140,10 @@ function ok<T>(r: AdenaResult<T>, what: string): T {
 
 export class AdenaSigner implements Signer {
   kind = "adena" as const;
-  private constructor(public address: string) {}
+  private constructor(
+    public address: string,
+    private net: Network,
+  ) {}
 
   static async connect(net: Network): Promise<AdenaSigner> {
     const a = adena();
@@ -151,7 +160,7 @@ export class AdenaSigner implements Signer {
       if (sw.status !== "success" && sw.type !== "REDUNDANT_CHANGE_REQUEST") ok(sw, `switching to ${net.chainId}`);
       acct = ok(await a.GetAccount(), "reading the account");
     }
-    return new AdenaSigner(acct.address);
+    return new AdenaSigner(acct.address, net);
   }
 
   async call(func: string, args: string[], send = 0) {
@@ -160,11 +169,12 @@ export class AdenaSigner implements Signer {
         messages: [
           {
             type: "/vm.m_call",
-            value: { caller: this.address, send: send > 0 ? `${send}ugnot` : "", max_deposit: "", pkg_path: PKG, func, args },
+            value: { caller: this.address, send: send > 0 ? `${send}ugnot` : "", pkg_path: PKG, func, args },
           },
         ],
         gasFee: feeFor(func),
         gasWanted: gasFor(func),
+        networkInfo: this.where(),
       }),
       func,
     );
@@ -175,6 +185,11 @@ export class AdenaSigner implements Signer {
       .filter((o) => o.ugnot > 0)
       .map((o) => ({ type: "/bank.MsgSend", value: { from_address: this.address, to_address: o.to, amount: `${o.ugnot}ugnot` } }));
     if (!messages.length) return;
-    ok(await adena()!.DoContract({ messages, gasFee: feeFor("send"), gasWanted: gasFor("send") }), "sending GNOT");
+    ok(await adena()!.DoContract({ messages, gasFee: feeFor("send"), gasWanted: gasFor("send"), networkInfo: this.where() }), "sending GNOT");
+  }
+
+  // Adena switches to this chain before the approval if the wallet has moved to another.
+  private where() {
+    return { chainId: this.net.chainId, rpcUrl: this.net.rpc };
   }
 }

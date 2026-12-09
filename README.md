@@ -182,6 +182,12 @@ It registers the free `nym-undercup001` namespace for the key on Onyx
 (`r/sys/namereg/v0`), then uploads the two packages and the realm. The key
 needs testnet GNOT from https://faucet.gno.land.
 
+The web client is static files on Cloudflare Workers:
+
+```bash
+cd web && npm run deploy
+```
+
 ## Costs on Onyx
 
 At 1 ugnot per 1000 gas and 100 ugnot per stored byte:
